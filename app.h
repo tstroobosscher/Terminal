@@ -273,11 +273,12 @@ public:
         }
 
         if (read_cb_)
-          read_cb_({ buf.data(), static_cast<size_t>(ret) });hi
+          read_cb_({ buf.data(), static_cast<size_t>(ret) });
       });
     } else {
       /* child */
       setenv("TERM", "dumb", 1);
+      setenv("NO_COLOR", "1", 1);
       execlp("/bin/bash", "/bin/bash", "-i", (char *)NULL);
       exit(EXIT_FAILURE);
     }
@@ -291,6 +292,10 @@ public:
     return ::write(fd_, buf.data(), buf.size()) == buf.size();
   }
 
+  bool write(char c) {
+    return write({&c, 1});
+  }
+
 private:
   int fd_{ -1 };
   std::unique_ptr<Loop::Event> shell_read_event_{};
@@ -300,6 +305,8 @@ private:
 class Dev {
 public:
   Dev(const std::string &port) : port_{ port } {
+    printf("creating hp device\n");
+
     std::optional<std::string> ret{Usb::getTty(port, "1.0")};
 
     if (!ret)
@@ -333,14 +340,99 @@ public:
       printf("err\n");
       return;
     }
+
+    dev_read_event_ = Loop::createEvent(fd_, [this](int fd) {
+        std::array<char, 32U> buf{};
+        ssize_t ret{};
+
+        ret = read(fd, buf.data(), buf.size());
+        if (ret < 0) {
+          return;
+        }
+
+        log_buf(buf.data(), ret);
+      });
+
+    printf("trace\n");
+    /* 132 character mode */
+    write({0x1B, '&', 'w', '6', 'f', '1', '3', '2', 'X'});
+
+    /* em220 */
+    /* write({0x1B, '&', 'k', '1', '\\'}); */
+
+    /* display functions */
+    //write({0x1B, 'Z'});
+    //write({0x1B, 'Y'});
+
+    /* self test */
+    /* write({0x1B, 'z'}); */
+
+    // write({0x1B, '&', 'k', '0', 'K'});
+
+    // write({0x1B, '&', 'f', '2', 'E'});
+
+    // write({0x1B, '&', 'X', '1', 'C'});
+
+    write({0x1B, '&', 'k', '1', '['});
+
+    sleep(1);
+
+    write({0x1B, 'g'});
+
+    sleep(1);
+
+    /* inverse */
+    write({0x1B, '*', '&', 'k', '1', 'L'});
+
+    sleep(1);
+
+    // write({0x1B, '&', 'k', '0', 'B'});
+
+    // write({0x1B, '*', 's', '^'});
+    // write({0x1B, 'b'});
+    // write({0x1B, 'd'});
+
+    // write({0x1B, 'c'});
+
+    // write({0x1B, '&', 'q', '0', 'L'});
+
+    // write({0x1B, 'j'});
+    sleep(10);
+    // write({0x1B, 'k'});
+    // write({0x1B, 'p'});
+    // write({0x1B, 'q'});
+    // write({0x1B, 'r'});
+
+
   }
 
   ~Dev() {
+    printf("destroying hp device\n");
     close(fd_);
   }
 
   bool write(std::span<const char> buf) {
-    return ::write(fd_, buf.data(), buf.size()) == buf.size();
+    log_buf(buf.data(), buf.size());
+
+    for (char c : buf) {
+      switch (c) {
+      case '\t':
+        c = ' ';
+        break;
+      default:
+        break;
+      };
+
+      if (::write(fd_, &c, 1) != 1) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  bool write(const std::vector<char> buf) {
+    return write(std::span<const char>(buf));
   }
 
 private:
@@ -348,6 +440,7 @@ private:
   int fd_{-1};
   std::string tty_{};
   termios ios_{};
+  std::unique_ptr<Loop::Event> dev_read_event_{};
 };
 
 class App {
@@ -406,14 +499,12 @@ private:
 
   std::unique_ptr<Loop::Event> stdin_event_{ Loop::createEvent(
                   STDIN_FILENO, [this](int fd) {
-                    std::array<char, 16U> buf{};
+                    char c{};
 
-                    ssize_t ret{ read(fd, buf.data(), buf.size()) };
-
-                    if (ret < 0) {
+                    if (read(fd, &c, 1) < 0) {
                       return;
                     }
 
-                    shell_.write(buf);
+                    shell_.write(c);
                   }) };
 };
