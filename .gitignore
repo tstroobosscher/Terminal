@@ -1,0 +1,6 @@
+**~
+app
+dl/
+libs/
+libevent/
+.stamp_*
