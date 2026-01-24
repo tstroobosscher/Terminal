@@ -4,3 +4,9 @@ dl/
 libs/
 libevent/
 .stamp_*
+firmware/*.hex
+firmware/*.elf
+firmware/obj
+firmware/*.out
+firmware/*.lss
+firmware/*.eep

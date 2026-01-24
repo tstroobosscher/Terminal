@@ -8,11 +8,13 @@
 
 #define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
 
+/* clang-format off */
 const char key_0_code[] = {
   0x00, 0x00, 0x80, 0x04, 0x00, 0x00, 0x00, 0x00,
   0x10, 0x00, 0x00, 0x20, 0x01, 0x00, 0x00, 0x00,
   0x00, 0x04,
 };
+/* clang-format on */
 
 static volatile unsigned int bits{};
 
@@ -23,6 +25,11 @@ static DatagramBitQueue<512> rxdbq{};
 
 /* rising clock edge */
 static volatile int pulses{};
+static volatile bool edge_detected{};
+
+ISR(INT0_vect) {
+  edge_detected = true;
+}
 
 ISR(TIMER1_CAPT_vect) {
   TCNT1 = 0;
@@ -30,7 +37,7 @@ ISR(TIMER1_CAPT_vect) {
   if (bytes < ARRAY_SIZE(frame)) {
     frame[bytes] >>= 1;
 
-    if (PIND & (1 << PIND3))
+    if (edge_detected)
       frame[bytes] |= 0x80;
 
     if (++bits == 8) {
@@ -39,23 +46,24 @@ ISR(TIMER1_CAPT_vect) {
     }
   }
 
+  edge_detected = false;
   ++pulses;
 }
 
-ISR(TIMER1_COMPA_vect) {
-  // if (bytes == ARRAY_SIZE(frame))
-  //   return;
+// ISR(TIMER1_COMPA_vect) {
+//   if (bytes == ARRAY_SIZE(frame))
+//     return;
 
-  // frame[bytes] >>= 1;
+//   frame[bytes] >>= 1;
 
-  // if (PIND & (1 << PIND3))
-  //   frame[bytes] |= 0x80;
+//   if (PIND & (1 << PIND3))
+//     frame[bytes] |= 0x80;
 
-  // if (++bits == 8) {
-  //   bytes++;
-  //   bits = 0;
-  // }
-}
+//   if (++bits == 8) {
+//     bytes++;
+//     bits = 0;
+//   }
+// }
 
 /* expiration */
 ISR(TIMER1_COMPB_vect) {
@@ -66,6 +74,7 @@ ISR(TIMER1_COMPB_vect) {
   pulses = 0;
   bytes = 0;
   bits = 0;
+  edge_detected = false;
 }
 
 static FILE _stdio{};
@@ -96,7 +105,10 @@ int main() {
             (0 << CS10);
   OCR1A = 15; /* 5us */
   OCR1B = 4000; /* 2ms */
-  TIMSK1 |= (1 << ICIE1) | (1 << OCIE1A) | (1 << OCIE1B);
+  TIMSK1 |= (1 << ICIE1) | /*(1 << OCIE1A) | */ (1 << OCIE1B);
+
+  EICRA |= (1 << ISC01 | 1 << ISC00);
+  EIMSK |= (1 << INT0);
 
   printf("starting main loop\n");
 
@@ -140,6 +152,9 @@ int main() {
           printf(" ");
         }
         printf("%02x", buf[i]);
+        if (i && ((i & 0x7) == 0x7)) {
+          printf(",");
+        }
       }
       printf(" : %02x\n", count.bits);
     }
