@@ -8,6 +8,12 @@
 
 #define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
 
+const char key_0_code[] = {
+  0x00, 0x00, 0x80, 0x04, 0x00, 0x00, 0x00, 0x00,
+  0x10, 0x00, 0x00, 0x20, 0x01, 0x00, 0x00, 0x00,
+  0x00, 0x04,
+};
+
 static volatile unsigned int bits{};
 
 static size_t bytes{};
@@ -21,22 +27,34 @@ static volatile int pulses{};
 ISR(TIMER1_CAPT_vect) {
   TCNT1 = 0;
 
+  if (bytes < ARRAY_SIZE(frame)) {
+    frame[bytes] >>= 1;
+
+    if (PIND & (1 << PIND3))
+      frame[bytes] |= 0x80;
+
+    if (++bits == 8) {
+      bytes++;
+      bits = 0;
+    }
+  }
+
   ++pulses;
 }
 
 ISR(TIMER1_COMPA_vect) {
-  if (bytes == ARRAY_SIZE(frame))
-    return;
+  // if (bytes == ARRAY_SIZE(frame))
+  //   return;
 
-  frame[bytes] >>= 1;
+  // frame[bytes] >>= 1;
 
-  if (PIND & (1 << PIND3))
-    frame[bytes] |= 0x80;
+  // if (PIND & (1 << PIND3))
+  //   frame[bytes] |= 0x80;
 
-  if (++bits == 8) {
-    bytes++;
-    bits = 0;
-  }
+  // if (++bits == 8) {
+  //   bytes++;
+  //   bits = 0;
+  // }
 }
 
 /* expiration */
