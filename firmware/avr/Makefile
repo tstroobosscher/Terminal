@@ -6,7 +6,7 @@ F_CPU = 16000000
 #HFUSE = 0xff
 
 TARGET = main
-SRC = main.cpp uart.cpp queue.cpp
+SRC = main.cpp uart.cpp queue.cpp utils.cpp
 
 OBJDIR = obj
 BACKUPDIR = backup
@@ -29,6 +29,7 @@ CFLAGS += -fshort-enums
 #CFLAGS += -fno-unit-at-a-time
 CFLAGS += -Wall
 CFLAGS += -Wundef
+CFLAGS += -Wl,-Map,$(TARGET).map
 #CFLAGS += -Wunreachable-code
 #CFLAGS += -Wsign-compare
 #CFLAGS += -std=gnu99
@@ -180,6 +181,7 @@ clean:
 	$(REMOVE) "$(TARGET).eep"
 	$(REMOVE) "$(TARGET).elf"
 	$(REMOVE) "$(TARGET).lss"
+	$(REMOVE) "$(TARGET).map"
 	$(REMOVEDIR) "$(OBJDIR)"
 
 

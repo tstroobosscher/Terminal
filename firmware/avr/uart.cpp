@@ -2,10 +2,9 @@
 
 #include "queue.h"
 #include "uart.h"
+#include "utils.h"
 
 namespace uart {
-
-#define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
 
 #if !defined(F_CPU)
 #error "F_CPU not defined"
@@ -14,8 +13,8 @@ namespace uart {
 #define F_TIMER0 ((F_CPU) / 1024)
 #define M_UBRR(baud) (F_CPU / 16 / (baud) - 1)
 
-static Queue<char, 512> rxq{};
-static Queue<char, 512> txq{};
+static Queue<char, 4U> rxq{};
+static Queue<char, 256U> txq{};
 
 static int _putc(char c, FILE *stream) {
   if (c == '\n') {

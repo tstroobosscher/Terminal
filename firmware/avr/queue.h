@@ -4,9 +4,7 @@
 #include <limits.h>
 #include <stdint.h>
 
-constexpr bool is_power_of_2(unsigned int v) {
-  return v && ((v & (v - 1)) == 0);
-}
+#include "utils.h"
 
 template <typename T, size_t N> class Queue {
   static_assert(is_power_of_2(N), "queue buffer size must be a power of 2");
@@ -243,11 +241,11 @@ public:
     return Error::kNone;
   }
 
-  Error push(const void *ptr, uint8_t bytes, uint8_t bits) {
-    return push(ptr, {bytes, bits});
+  Error push(const void *ptr, unsigned int bytes, unsigned int bits) {
+    return push(ptr, {static_cast<uint8_t>(bytes), static_cast<uint8_t>(bits)});
   }
 
-  Error pop(void *ptr, size_t len, Count& count) {
+  Error pop(void *ptr, unsigned int len, Count& count) {
     if (this->empty()) {
       return Error::kEmpty;
     }
@@ -286,6 +284,7 @@ public:
 private:
   struct Header {
     Header(){};
+
     Header(const Count& count) : count{count} {
     }
 
