@@ -3,6 +3,11 @@
  * @brief System clock configuration
  */
 
+#ifdef __cplusplus
+#pragma once
+extern "C" {
+#endif
+
 /*
  * Copyright (C) 2024 Stefan Gloor
  *
@@ -33,3 +38,7 @@
  * @brief Initialize system clocks
  */
 void SystemClock_Config(void);
+
+#ifdef __cplusplus
+}
+#endif

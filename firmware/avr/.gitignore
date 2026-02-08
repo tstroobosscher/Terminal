@@ -1,0 +1,7 @@
+*.map
+*.elf
+*.bin
+*.hex
+*.eep
+*.lss
+obj/

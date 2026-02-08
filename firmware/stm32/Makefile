@@ -24,103 +24,132 @@ STM32L4XX_NUCLEO_URL=https://github.com/STMicroelectronics/stm32l4xx-nucleo-32-b
 STM32L4XX_NUCLEO_DIR=$(PROJECT_ROOT)/stm32l4xx-nucleo
 STM32L4XX_NUCLEO_FILENAME=v1.0.5.tar.gz
 
-# Project specific
-TARGET = main.elf
-SRC_DIR = $(CWD)
-INC_DIR = $(CWD)
+STM32_USB_DEVICE_URL=https://github.com/STMicroelectronics/stm32-mw-usb-device/archive/refs/tags/v2.11.5.tar.gz
+STM32_USB_DEVICE_DIR=$(PROJECT_ROOT)/stm32-usb-device
+STM32_USB_DEVICE_FILENAME=v2.11.5.tar.gz
 
-LD_SCRIPT = stm32l443kcux.ld
+# Project specific
+TARGET = main
+#SRC_DIR = $(CWD)
+#INC_DIR = $(CWD)
+
+LD_SCRIPT = $(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/STM32CubeIDE/STM32L432KCUX_FLASH.ld
+
+# stm32l443kcux.ld
 
 # Toolchain
 CC = arm-none-eabi-gcc
-DB = arm-none-eabi-gdb
-
+CXX = arm-none-eabi-g++
+AS = arm-none-eabi-as
 OBJCOPY = arm-none-eabi-objcopy
 
 # Project sources
-SRC_FILES = $(wildcard $(SRC_DIR)*.c) $(wildcard $(SRC_DIR)*/*.c)
+# SRC_FILES = $(wildcard $(SRC_DIR)*.c) $(wildcard $(SRC_DIR)*/*.c)
+
+APP_SRC_FILES += $(CWD)/system_stm32l4xx.c $(CWD)/usbd_conf.c $(CWD)/usb_desc.c
+APP_SRC_CPP_FILES += $(CWD)/main.cpp
 
 SRC_FILES += $(STM32L4XX_NUCLEO_DIR)/stm32l4xx_nucleo_32.c
 
-SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal.c
-SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_cortex.c
-SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_rcc.c
-SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_gpio.c
-SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_pwr.c
-SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_pwr_ex.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_cortex.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_rcc.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_gpio.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_pwr.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_pwr_ex.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_uart.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_uart_ex.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_dma.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_tim.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_tim_ex.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_pcd.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_pcd_ex.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_ll_usb.c
+
+USBD_SRC_FILES += $(STM32_USB_DEVICE_DIR)/Core/Src/usbd_core.c
+USBD_SRC_FILES += $(STM32_USB_DEVICE_DIR)/Core/Src/usbd_ioreq.c
+USBD_SRC_FILES += $(STM32_USB_DEVICE_DIR)/Core/Src/usbd_ctlreq.c
+
+USBD_SRC_FILES += $(STM32_USB_DEVICE_DIR)/Class/HID/Src/usbd_hid.c
 
 # SRC_FILES += $(wildcard $(STM32L4XX_HAL_DIR)/Src/Legacy/*.c)
 
-ASM_FILES = $(wildcard $(SRC_DIR)*.s) $(wildcard $(SRC_DIR)*/*.s)
+# ASM_FILES = $(wildcard $(SRC_DIR)*.s) $(wildcard $(SRC_DIR)*/*.s)
 
 ASM_FILES += $(CMSIS_DEVICE_L4_DIR)/Source/Templates/gcc/startup_stm32l432xx.s
 
 # Project includes
-INCLUDES   = -I$(INC_DIR)
-
-# Vendor sources: Note that files in "Templates" are normally copied into project for customization,
-# but that is not necessary for this simple project.
-# ASM_FILES += $(VENDOR_ROOT)Drivers/CMSIS/Device/ST/STM32F7xx/Source/Templates/gcc/startup_stm32f767xx.s
-# SRC_FILES += $(VENDOR_ROOT)Drivers/CMSIS/Device/ST/STM32F7xx/Source/Templates/system_stm32f7xx.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/BSP/STM32F7xx_Nucleo_144/stm32f7xx_nucleo_144.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Src/stm32f7xx_hal.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Src/stm32f7xx_hal_cortex.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Src/stm32f7xx_hal_dma.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Src/stm32f7xx_hal_exti.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Src/stm32f7xx_hal_flash.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Src/stm32f7xx_hal_gpio.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Src/stm32f7xx_hal_pwr.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Src/stm32f7xx_hal_pwr_ex.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Src/stm32f7xx_hal_rcc.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Src/stm32f7xx_hal_rcc_ex.c
-# SRC_FILES += $(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Src/stm32f7xx_hal_uart.c
-
-# # Vendor includes
-# INCLUDES += -I$(VENDOR_ROOT)Drivers/CMSIS/Core/Include
-# INCLUDES += -I$(VENDOR_ROOT)Drivers/CMSIS/Device/ST/STM32F7xx/Include
-# INCLUDES += -I$(VENDOR_ROOT)Drivers/STM32F7xx_HAL_Driver/Inc
-# INCLUDES += -I$(VENDOR_ROOT)Drivers/BSP/STM32F7xx_Nucleo_144
+# INCLUDES   = -I$(INC_DIR)
 
 # Compiler Flags
-CFLAGS  = -g -O0 -Wall -Wextra -Warray-bounds -Wno-unused-parameter
-CFLAGS += -mcpu=cortex-m4
-CFLAGS += -mthumb
-CFLAGS += -mfloat-abi=hard -mfpu=fpv4-sp-d16
-CFLAGS += --specs=nano.specs --specs=nosys.specs
-CFLAGS += -DSTM32L432xx -DDEBUG
-CFLAGS += -fno-PIC
+CPPFLAGS  = -g -O0 -Wall -Wextra -Warray-bounds -Wno-unused-parameter
+CPPFLAGS += -mcpu=cortex-m4
+CPPFLAGS += -mthumb
+CPPFLAGS += -mfloat-abi=hard -mfpu=fpv4-sp-d16
+CPPFLAGS += --specs=nano.specs --specs=nosys.specs
+CPPFLAGS += -DSTM32L432xx -DDEBUG
+CPPFLAGS += -fno-PIC -Wl,-Map=main.map
 
-CFLAGS += -I$(STM32L4XX_HAL_DIR)/Inc
-CFLAGS += -I$(PROJECT_ROOT)
-CFLAGS += -I$(CMSIS_DEVICE_L4_DIR)/Include/
-CFLAGS += -I$(STM32L4XX_NUCLEO_DIR)/
-CFLAGS += -I$(STM32_CUBE_L4_DIR)/Drivers/CMSIS/Include
+CPPFLAGS += -I$(STM32L4XX_HAL_DIR)/Inc
+CPPFLAGS += -I$(PROJECT_ROOT)
+CPPFLAGS += -I$(CMSIS_DEVICE_L4_DIR)/Include/
+CPPFLAGS += -I$(STM32L4XX_NUCLEO_DIR)/
+CPPFLAGS += -I$(STM32_CUBE_L4_DIR)/Drivers/CMSIS/Include
+CPPFLAGS += -I$(STM32_USB_DEVICE_DIR)/Core/Inc
+CPPFLAGS += -I$(STM32_USB_DEVICE_DIR)/Class/HID/Inc
+
+# define Application
+
+# endef
+
+# $(eval $(call Application))
+
+# CPPFLAGS += -I$(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/Inc
+
+# UART_EXAMPLE_SRCS = \
+# 	$(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/Src/main.c $(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/Src/stm32l4xx_hal_msp.c $(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/Src/stm32l4xx_it.c $(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/Src/system_stm32l4xx.c
+
+# UART_EXAMPLE_ASMS = $(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/STM32CubeIDE/Example/Startup/startup_stm32l432kcux.s
 
 # Linker Flags
 LFLAGS = -Wl,--gc-sections -Wl,-T$(LD_SCRIPT) --specs=rdimon.specs
 
-CXX_OBJS = $(SRC_FILES:.c=.o)
-ASM_OBJS = $(ASM_FILES:.s=.o)
-ALL_OBJS = $(ASM_OBJS) $(CXX_OBJS)
+#CXX_OBJS = $(UART_EXAMPLE_SRCS:.c=.o) $(SRC_FILES:.c=.o)
+# $(ASM_FILES:.s=.o)
+# ASM_OBJS = $(UART_EXAMPLE_ASMS:.s=.o)
 
-.PHONY: clean gdb-server_stlink gdb-server_openocd gdb-client
+ASM_OBJS = $(ASM_FILES:.s=.o)
+
+CXX_OBJS = $(APP_SRC_CPP_FILES:.cpp=.o) $(HAL_SRC_FILES:.c=.o) $(APP_SRC_FILES:.c=.o) $(USBD_SRC_FILES:.c=.o)
+
+ALL_OBJS = $(ASM_OBJS) $(CXX_OBJS) $(SRC_FILES:.c=.o)
 
 all: $(STAMP_EXTRACTED) $(TARGET).bin
 
-# Compile
-$(CXX_OBJS): %.o: %.c
-$(ASM_OBJS): %.o: %.s
-$(ALL_OBJS):
-	echo "[CC] $@"
-	$(CC) $(CFLAGS) -c $< -o $@
+.PRECIOUS: %.o
+.PRECIOUS: %.elf
+.PRECIOUS: %.c
+.PRECIOUS: %.cpp
+.PRECIOUS: %.h
 
-$(TARGET).bin: $(TARGET).elf
-	$(OBJCOPY) -O binary $< $@
+%.o: %.c
+	@echo "[CC] $@"
+	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
-# Link
-%.elf: $(ALL_OBJS)
+%.o: %.cpp
+	@echo "[CXX] $@"
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
+
+%.o: %.s
+	@echo "[AS] $@"
+	$(AS) $(CXXFLAGS) -c $< -o $@
+
+$(TARGET).elf: $(ALL_OBJS)
 	@echo "[LD] $@"
-	@$(CC) $(CFLAGS) $(LFLAGS) $(ALL_OBJS) -o $@
+	$(CC) $(CPPFLAGS) $(LFLAGS) $(ALL_OBJS) -o $@
+
+%.bin: %.elf
+	$(OBJCOPY) -O binary $< $@
 
 define Download
 	curl -L -o $(1) $(2)
@@ -135,6 +164,7 @@ $(STAMP_DOWNLOADED): $(DOWNLOAD_DIR)
 	$(call Download,$(DOWNLOAD_DIR)/$(CMSIS_DEVICE_L4_FILENAME),$(CMSIS_DEVICE_L4_URL))
 	$(call Download,$(DOWNLOAD_DIR)/$(STM32L4XX_NUCLEO_FILENAME),$(STM32L4XX_NUCLEO_URL))
 	$(call Download,$(DOWNLOAD_DIR)/$(STM32_CUBE_L4_FILENAME),$(STM32_CUBE_L4_URL))
+	$(call Download,$(DOWNLOAD_DIR)/$(STM32_USB_DEVICE_FILENAME),$(STM32_USB_DEVICE_URL))
 	@touch $@
 
 $(STAMP_EXTRACTED): $(STAMP_DOWNLOADED)
@@ -146,12 +176,19 @@ $(STAMP_EXTRACTED): $(STAMP_DOWNLOADED)
 	@tar xzvf $(DOWNLOAD_DIR)/$(STM32_CUBE_L4_FILENAME) --strip-components=1 -C $(STM32_CUBE_L4_DIR)
 	@mkdir -p $(STM32L4XX_NUCLEO_DIR)
 	@tar xzvf $(DOWNLOAD_DIR)/$(STM32L4XX_NUCLEO_FILENAME) --strip-components=1 -C $(STM32L4XX_NUCLEO_DIR)
+	@mkdir -p $(STM32_USB_DEVICE_DIR)
+	@tar xzvf $(DOWNLOAD_DIR)/$(STM32_USB_DEVICE_FILENAME) --strip-components=1 -C $(STM32_USB_DEVICE_DIR)
 	@touch $@
 
 .PHONY: flash
 flash: $(TARGET).bin
-	st-flash --reset write $< 0x08000000
-# Clean
-clean:
-	@rm -rf $(ALL_OBJS) $(TARGET) $(DOWNLOAD_DIR) $(STM32L4XX_HAL_DIR) $(CMSIS_DEVICE_L4_DIR) .stamp* *.bin *.elf $(STM32L4XX_NUCLEO_DIR) $(STM32_CUBE_L4_DIR) *.o
+	st-flash --connect-under-reset --reset write $< 0x08000000
+	usbreset 0483:374b
 
+.PHONY: clean
+clean:
+	rm -rf $(ALL_OBJS) $(TARGET) *.bin *.elf *.o
+
+.PHONY: distclean
+distclean: clean
+	@rm -rf $(DOWNLOAD_DIR) $(STM32L4XX_HAL_DIR) $(CMSIS_DEVICE_L4_DIR) .stamp* $(STM32L4XX_NUCLEO_DIR) $(STM32_CUBE_L4_DIR) .stamp* $(STM32_USB_DEVICE_DIR)
