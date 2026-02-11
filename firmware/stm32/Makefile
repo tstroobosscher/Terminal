@@ -6,7 +6,72 @@ DOWNLOAD_DIR=$(PROJECT_ROOT)/dl
 STAMP_DOWNLOADED = $(PROJECT_ROOT)/.stamp_downloaded
 STAMP_EXTRACTED = $(PROJECT_ROOT)/.stamp_extracted
 
-###############################################################################
+CC = arm-none-eabi-gcc
+CXX = arm-none-eabi-g++
+AS = arm-none-eabi-as
+LD = arm-none-eabi-ld
+OBJCOPY = arm-none-eabi-objcopy
+
+define Download
+  curl -L -o $(1) $(2)
+endef
+
+define Application/Default
+  ASM_SRCS:=
+  C_SRCS:=
+  CPP_SRCS:=
+  LD_SCRIPT:=
+
+  LDFLAGS:= -Wl,--gc-sections
+
+  CPPFLAGS:= \
+    -g \
+    -O0 \
+    -Wall \
+    -Wextra \
+    -Warray-bounds \
+    -Wno-unused-parameter \
+    -mcpu=cortex-m4 \
+    -mthumb \
+    -mfloat-abi=hard \
+    -mfpu=fpv4-sp-d16 \
+    --specs=nano.specs \
+    --specs=nosys.specs \
+    -DSTM32L432xx \
+    -DDEBUG \
+    -fno-PIC \
+    -Wl,-Map=main.map \
+    -I$(STM32L4XX_HAL_DIR)/Inc \
+    -I$(CMSIS_DEVICE_L4_DIR)/Include/ \
+    -I$(STM32L4XX_NUCLEO_DIR)/ \
+    -I$(STM32_CUBE_L4_DIR)/Drivers/CMSIS/Include
+endef
+
+# 1: application name
+define BuildApplication
+  $(eval $(Application/Default))
+  $(eval $(Application/$(1)))
+
+  $(1)/C_OBJS:=$$(C_SRCS:.c=.o)
+  $(1)/CPP_OBJS:=$$(CPP_SRCS:.cpp=.o)
+  $(1)/ASM_OBJS:=$$(ASM_SRCS:.s=.o)
+
+  $(1).elf: CPPFLAGS:=$(CPPFLAGS)
+  $(1).elf: CFLAGS:=$(CFLAGS)
+  $(1).elf: LDFLAGS:=$(LDFLAGS)
+
+  $(1).elf: $$($(1)/C_OBJS) $$($(1)/CPP_OBJS) $$($(1)/ASM_OBJS)
+	@echo -e '\033[0;32m[LD]: $$<\033[0m'
+	$$(CC) $$(CPPFLAGS) $$(LDFLAGS) -Wl,-T$$(LD_SCRIPT) $$(LDFLAGS) $$^ -o $$@
+
+  .PHONY: $(1)/compile
+  $(1)/compile: $(1).elf
+
+  .PHONY: $(1)/flash
+  $(1)/flash: $(1).bin
+	st-flash --connect-under-reset --reset write $$< 0x08000000
+	usbreset 0483:374b
+endef
 
 STM32L4XX_HAL_URL=https://github.com/STMicroelectronics/stm32l4xx-hal-driver/archive/refs/tags/v1.13.6.tar.gz
 STM32L4XX_HAL_DIR=$(PROJECT_ROOT)/stm32l4xx-hal-driver
@@ -28,32 +93,12 @@ STM32_USB_DEVICE_URL=https://github.com/STMicroelectronics/stm32-mw-usb-device/a
 STM32_USB_DEVICE_DIR=$(PROJECT_ROOT)/stm32-usb-device
 STM32_USB_DEVICE_FILENAME=v2.11.5.tar.gz
 
-# Project specific
-TARGET = main
-#SRC_DIR = $(CWD)
-#INC_DIR = $(CWD)
-
-LD_SCRIPT = $(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/STM32CubeIDE/STM32L432KCUX_FLASH.ld
-
-# stm32l443kcux.ld
-
-# Toolchain
-CC = arm-none-eabi-gcc
-CXX = arm-none-eabi-g++
-AS = arm-none-eabi-as
-OBJCOPY = arm-none-eabi-objcopy
-
-# Project sources
-# SRC_FILES = $(wildcard $(SRC_DIR)*.c) $(wildcard $(SRC_DIR)*/*.c)
-
-APP_SRC_FILES += $(CWD)/system_stm32l4xx.c $(CWD)/usbd_conf.c $(CWD)/usb_desc.c
-APP_SRC_CPP_FILES += $(CWD)/main.cpp
-
-SRC_FILES += $(STM32L4XX_NUCLEO_DIR)/stm32l4xx_nucleo_32.c
+STM32L4XX_NUCLEO_SRC_FILES = $(STM32L4XX_NUCLEO_DIR)/stm32l4xx_nucleo_32.c
 
 HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal.c
 HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_cortex.c
 HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_rcc.c
+HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_rcc_ex.c
 HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_gpio.c
 HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_pwr.c
 HAL_SRC_FILES += $(STM32L4XX_HAL_DIR)/Src/stm32l4xx_hal_pwr_ex.c
@@ -72,88 +117,29 @@ USBD_SRC_FILES += $(STM32_USB_DEVICE_DIR)/Core/Src/usbd_ctlreq.c
 
 USBD_SRC_FILES += $(STM32_USB_DEVICE_DIR)/Class/HID/Src/usbd_hid.c
 
-# SRC_FILES += $(wildcard $(STM32L4XX_HAL_DIR)/Src/Legacy/*.c)
+all: $(STAMP_EXTRACTED)
 
-# ASM_FILES = $(wildcard $(SRC_DIR)*.s) $(wildcard $(SRC_DIR)*/*.s)
+%.o: %.c
+	@echo -e '\033[0;32m[CC]: $<\033[0m'
+	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
 
-ASM_FILES += $(CMSIS_DEVICE_L4_DIR)/Source/Templates/gcc/startup_stm32l432xx.s
+%.o: %.cpp
+	@echo -e '\033[0;32m[CXX]: $<\033[0m'
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
-# Project includes
-# INCLUDES   = -I$(INC_DIR)
+%.o: %.s
+	@echo -e '\033[0;32m[AS]: $<\033[0m'
+	$(CC) $(CPPFLAGS) -c $< -o $@
 
-# Compiler Flags
-CPPFLAGS  = -g -O0 -Wall -Wextra -Warray-bounds -Wno-unused-parameter
-CPPFLAGS += -mcpu=cortex-m4
-CPPFLAGS += -mthumb
-CPPFLAGS += -mfloat-abi=hard -mfpu=fpv4-sp-d16
-CPPFLAGS += --specs=nano.specs --specs=nosys.specs
-CPPFLAGS += -DSTM32L432xx -DDEBUG
-CPPFLAGS += -fno-PIC -Wl,-Map=main.map
-
-CPPFLAGS += -I$(STM32L4XX_HAL_DIR)/Inc
-CPPFLAGS += -I$(PROJECT_ROOT)
-CPPFLAGS += -I$(CMSIS_DEVICE_L4_DIR)/Include/
-CPPFLAGS += -I$(STM32L4XX_NUCLEO_DIR)/
-CPPFLAGS += -I$(STM32_CUBE_L4_DIR)/Drivers/CMSIS/Include
-CPPFLAGS += -I$(STM32_USB_DEVICE_DIR)/Core/Inc
-CPPFLAGS += -I$(STM32_USB_DEVICE_DIR)/Class/HID/Inc
-
-# define Application
-
-# endef
-
-# $(eval $(call Application))
-
-# CPPFLAGS += -I$(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/Inc
-
-# UART_EXAMPLE_SRCS = \
-# 	$(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/Src/main.c $(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/Src/stm32l4xx_hal_msp.c $(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/Src/stm32l4xx_it.c $(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/Src/system_stm32l4xx.c
-
-# UART_EXAMPLE_ASMS = $(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling/STM32CubeIDE/Example/Startup/startup_stm32l432kcux.s
-
-# Linker Flags
-LFLAGS = -Wl,--gc-sections -Wl,-T$(LD_SCRIPT) --specs=rdimon.specs
-
-#CXX_OBJS = $(UART_EXAMPLE_SRCS:.c=.o) $(SRC_FILES:.c=.o)
-# $(ASM_FILES:.s=.o)
-# ASM_OBJS = $(UART_EXAMPLE_ASMS:.s=.o)
-
-ASM_OBJS = $(ASM_FILES:.s=.o)
-
-CXX_OBJS = $(APP_SRC_CPP_FILES:.cpp=.o) $(HAL_SRC_FILES:.c=.o) $(APP_SRC_FILES:.c=.o) $(USBD_SRC_FILES:.c=.o)
-
-ALL_OBJS = $(ASM_OBJS) $(CXX_OBJS) $(SRC_FILES:.c=.o)
-
-all: $(STAMP_EXTRACTED) $(TARGET).bin
+%.bin: %.elf
+	@echo -e '\033[0;32m[OBJCOPY]: $<\033[0m'
+	$(OBJCOPY) -O binary $< $@
 
 .PRECIOUS: %.o
 .PRECIOUS: %.elf
 .PRECIOUS: %.c
 .PRECIOUS: %.cpp
 .PRECIOUS: %.h
-
-%.o: %.c
-	@echo "[CC] $@"
-	$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@
-
-%.o: %.cpp
-	@echo "[CXX] $@"
-	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
-
-%.o: %.s
-	@echo "[AS] $@"
-	$(AS) $(CXXFLAGS) -c $< -o $@
-
-$(TARGET).elf: $(ALL_OBJS)
-	@echo "[LD] $@"
-	$(CC) $(CPPFLAGS) $(LFLAGS) $(ALL_OBJS) -o $@
-
-%.bin: %.elf
-	$(OBJCOPY) -O binary $< $@
-
-define Download
-	curl -L -o $(1) $(2)
-endef
 
 $(DOWNLOAD_DIR):
 	@mkdir -p $(DOWNLOAD_DIR)
@@ -180,14 +166,66 @@ $(STAMP_EXTRACTED): $(STAMP_DOWNLOADED)
 	@tar xzvf $(DOWNLOAD_DIR)/$(STM32_USB_DEVICE_FILENAME) --strip-components=1 -C $(STM32_USB_DEVICE_DIR)
 	@touch $@
 
-.PHONY: flash
-flash: $(TARGET).bin
-	st-flash --connect-under-reset --reset write $< 0x08000000
-	usbreset 0483:374b
+define Application/uart
+  APP_DIR=$(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Examples/UART/UART_TwoBoards_ComPolling
+  SRC_DIR=$$(APP_DIR)/Src
+  INC_DIR=$$(APP_DIR)/Inc
+
+  C_SRCS=$(addprefix $$(SRC_DIR)/,\
+    main.c \
+    stm32l4xx_hal_msp.c \
+    system_stm32l4xx.c \
+    stm32l4xx_it.c \
+  )
+
+  C_SRCS+=$(HAL_SRC_FILES)
+  C_SRCS+=$(STM32L4XX_NUCLEO_SRC_FILES)
+
+  ASM_SRCS=$$(APP_DIR)/STM32CubeIDE/Example/Startup/startup_stm32l432kcux.s
+
+  LD_SCRIPT=$$(APP_DIR)/STM32CubeIDE/STM32L432KCUX_FLASH.ld
+
+  CPPFLAGS+=-I$$(INC_DIR)
+endef
+
+define Application/usb-hid
+  APP_DIR=$(STM32_CUBE_L4_DIR)/Projects/NUCLEO-L432KC/Applications/USB_Device/HID_Standalone
+  SRC_DIR=$$(APP_DIR)/Src
+  INC_DIR=$$(APP_DIR)/Inc
+
+  C_SRCS=$(addprefix $$(SRC_DIR)/,\
+    main.c \
+    usbd_conf.c \
+    usbd_desc.c \
+    system_stm32l4xx.c \
+    stm32l4xx_it.c \
+  )
+
+  C_SRCS+=$(STM32L4XX_NUCLEO_SRC_FILES)
+  C_SRCS+=$(USBD_SRC_FILES)
+  C_SRCS+=$(HAL_SRC_FILES)
+
+  ASM_SRCS=$$(APP_DIR)/STM32CubeIDE/Application/Startup/startup_stm32l432kcux.s
+
+  C_SRCS+=$(addprefix $$(APP_DIR)/STM32CubeIDE/Application/User/,\
+    sysmem.c \
+    syscalls.c \
+  )
+
+  LD_SCRIPT=$$(APP_DIR)/STM32CubeIDE/STM32L432KCUX_FLASH.ld
+
+  CPPFLAGS+=-I$$(INC_DIR)
+  CPPFLAGS+=-I$(STM32_USB_DEVICE_DIR)/Core/Inc
+  CPPFLAGS+=-I$(STM32_USB_DEVICE_DIR)/Class/HID/Inc
+endef
+
+$(eval $(call BuildApplication,uart))
+$(eval $(call BuildApplication,usb-hid))
 
 .PHONY: clean
 clean:
 	rm -rf $(ALL_OBJS) $(TARGET) *.bin *.elf *.o
+	find . -name '*.o' -type f -delete
 
 .PHONY: distclean
 distclean: clean

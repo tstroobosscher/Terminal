@@ -24,6 +24,8 @@
 extern "C" {
 #endif
 
+#define USE_USB_CLKSOURCE_CRSHSI48 1
+
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 

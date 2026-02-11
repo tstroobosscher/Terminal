@@ -1,0 +1,21 @@
+STM32C071YB 
+
+ 0 - A4 - OSCX_IN
+ 1 - C4 - OSCX_OUT
+ 2 - E4 - VDD
+ 3 - G4 - VSS
+ 4 - J4 - <HP1_DATAIN>, nrst
+ 5 - H3 - <HP1_CLKIN>
+ 6 - L4 - <HP2_DATAOUT>
+ 7 - K3 - <HP2_CLKOUT>
+ 8 - J2 - <LED>
+ 9 - H1 - <console uart rts>
+10 - L2 - <console uart cts>
+11 - K1 -
+12 - F1 -
+13 - D1 - USB_D-
+14 - B1 - USB_D+
+15 - C2 - USART2_RX <debug uart>, swdio
+16 - A2 - USART2_TX, boot0, swclk
+17 - B3 - USART1_TX <consol uart>
+18 - D3 - USART1_RX

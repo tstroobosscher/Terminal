@@ -9,10 +9,12 @@
 #include "average.h"
 #include "usbd_core.h"
 #include "usbd_desc.h"
-#include "usbd_hid.h" 
+#include "usbd_hid.h"
 
 S_DSP_DECLARE_EWMA(tx_queue_utilization, 0, 4);
 
+#define CURSOR_STEP     5
+uint8_t HID_Buffer[4];
 extern PCD_HandleTypeDef hpcd;
 
 static s_dsp_tx_queue_utilization_ewma ewma{};
@@ -117,8 +119,43 @@ int _write(int file, char *ptr, int len) {
 }
 }
 
-void SysTick_Handler(void) {
+static void GetPointerData(uint8_t *pbuf)
+{
+  static int8_t cnt = 0;
+  int8_t  x = 0, y = 0 ;
+  
+  if(cnt++ > 0)
+  {
+    x = CURSOR_STEP;
+  }
+  else
+  {
+    x = -CURSOR_STEP;
+  }
+  
+  pbuf[0] = 0;
+  pbuf[1] = x;
+  pbuf[2] = y;
+  pbuf[3] = 0;
+}
+
+void SysTick_Handler(void)
+{
+  static __IO uint32_t counter=0;
   HAL_IncTick();
+    /* check Joystick state every polling interval (10ms) */
+    if (counter++ == USBD_HID_GetPollingInterval(&USBD_Device))
+    {  
+      
+      GetPointerData(HID_Buffer);
+      
+      /* send data though IN endpoint*/
+      if((HID_Buffer[1] != 0) || (HID_Buffer[2] != 0))
+      {
+        USBD_HID_SendReport(&USBD_Device, HID_Buffer, 4);
+      }
+      counter =0;
+    }
 }
 
 void USART2_IRQHandler(void) {
@@ -170,10 +207,7 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;  
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_1) != HAL_OK)
-  {
-    Error_Handler();
-  }
+  HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_1);
   
   /*Configure the clock recovery system (CRS)**********************************/
   
@@ -212,10 +246,7 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.PLL.PLLP = 7;
   RCC_OscInitStruct.PLL.PLLQ = 4;
 
-  if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
-  {
-    Error_Handler();
-  }
+  HAL_RCC_OscConfig(&RCC_OscInitStruct);
   
   /*Select PLL 48 MHz output as USB clock source */
   PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_USB;
@@ -229,10 +260,7 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV2;
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_4) != HAL_OK)
-  {
-    Error_Handler();
-  }
+  HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_4);
   
 #endif /*USE_USB_CLKSOURCE_CRSHSI48*/
   
@@ -416,10 +444,12 @@ int main() {
 
   while (true) {
     HAL_Delay(1000);
-    printf("Hello world!\n");
-    printf("clock %lu\n", HAL_RCC_GetSysClockFreq());
-    printf("tx queue utilization: %lu, peak %lu\n",
-           s_dsp_tx_queue_utilization_ewma_read(&ewma), peak);
+    printf("Hello World!\n");
+
+    // printf("Hello world!\n");
+    // printf("clock %lu\n", HAL_RCC_GetSysClockFreq());
+    // printf("tx queue utilization: %lu, peak %lu\n",
+    //        s_dsp_tx_queue_utilization_ewma_read(&ewma), peak);
   }
 
   return 0;
